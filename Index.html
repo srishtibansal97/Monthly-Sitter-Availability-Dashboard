@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; padding: 20px; text-align: center; background: #f9f9f9; }
+    .container { max-width: 450px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    .header-section { margin-bottom: 20px; padding: 15px; background: #f1f1f1; border-radius: 8px; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin: 20px 0; }
+    .day { padding: 12px 0; border: 1px solid #ddd; cursor: pointer; background: #fff; border-radius: 4px; font-weight: bold; }
+    .day.selected { background: #e74c3c; color: white; text-decoration: line-through; }
+    .day-label { font-weight: bold; color: #888; font-size: 12px; text-transform: uppercase; }
+    .btn-save { background: #27ae60; color: white; padding: 15px; border: none; border-radius: 30px; cursor: pointer; font-size: 18px; width: 100%; }
+    input[type="text"] { padding: 12px; width: 90%; border: 1px solid #ccc; border-radius: 6px; margin-top: 10px; }
+    .checkbox-row { text-align: left; margin: 15px 0; display: flex; align-items: center; gap: 10px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>Sitter Availability</h2>
+  <p style="color: #666;"><?= monthName ?> <?= year ?></p>
+
+  <div class="header-section">
+    <strong>1. Your Name</strong><br>
+    <input type="text" id="sitterName" placeholder="Enter your name here">
+  </div>
+
+  <div class="header-section">
+    <div class="checkbox-row">
+      <input type="checkbox" id="unavailableMonth" onchange="toggleMonth()"> 
+      <label for="unavailableMonth"><strong>I am unavailable for all of <?= monthName ?></strong></label>
+    </div>
+  </div>
+
+  <div id="calendarContainer">
+    <strong>2. Tap days you CANNOT work:</strong>
+    <div class="calendar-grid" id="grid"></div>
+  </div>
+
+  <div class="checkbox-row">
+    <input type="checkbox" id="keenCheck"> 
+    <label for="keenCheck">I am extra keen on doing jobs this month!</label>
+  </div>
+
+  <button class="btn-save" onclick="submitData()">Save My Update</button>
+</div>
+
+<script>
+  const blackoutDates = new Set();
+  const grid = document.getElementById('grid');
+
+  // Pulling variables from the Engine
+  const daysInMonth = <?= daysInMonth ?>;
+  const startDayIndex = <?= startDayIndex ?>;
+  const monthName = "<?= monthName ?>";
+
+  // Add Day Labels
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  days.forEach(day => {
+    const label = document.createElement('div');
+    label.className = 'day-label';
+    label.innerText = day;
+    grid.appendChild(label);
+  });
+
+  // Add Spacers
+  for (let s = 0; s < startDayIndex; s++) {
+    const spacer = document.createElement('div');
+    grid.appendChild(spacer);
+  }
+
+  // Create Days
+  for (let i = 1; i <= daysInMonth; i++) {
+    const div = document.createElement('div');
+    div.className = 'day';
+    div.innerText = i;
+    div.onclick = function() {
+      this.classList.toggle('selected');
+      if (this.classList.contains('selected')) blackoutDates.add(i);
+      else blackoutDates.delete(i);
+    };
+    grid.appendChild(div);
+  }
+
+  function toggleMonth() {
+    const isFullOut = document.getElementById('unavailableMonth').checked;
+    document.getElementById('calendarContainer').style.opacity = isFullOut ? "0.2" : "1";
+    document.getElementById('calendarContainer').style.pointerEvents = isFullOut ? "none" : "auto";
+  }
+
+  function submitData() {
+    const name = document.getElementById('sitterName').value.trim();
+    if (!name) { alert("Please enter your name!"); return; }
+
+    const payload = {
+      sitterName: name,
+      monthName: monthName,
+      status: document.getElementById('unavailableMonth').checked ? "Fully Unavailable" : "Partial",
+      blackoutDates: Array.from(blackoutDates).sort((a,b) => a-b),
+      isKeen: document.getElementById('keenCheck').checked
+    };
+
+    google.script.run.withSuccessHandler(msg => {
+      alert(msg);
+      window.location.reload(); 
+    }).saveAvailability(payload);
+  }
+</script>
+
+</body>
+</html>
